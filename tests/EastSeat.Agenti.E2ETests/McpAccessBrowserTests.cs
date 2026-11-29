@@ -63,7 +63,10 @@ public sealed class McpAccessBrowserTests(DatabaseFixture database) : IClassFixt
                 if (await drawerScrim.IsVisibleAsync()) await drawerScrim.ClickAsync();
                 await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Create token", Exact = true })).ToBeVisibleAsync();
             }
-            Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"));
+            // MudBlazor animates the drawer margin after a resize; measure overflow only once the layout settles.
+            await page.EvaluateAsync("async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); }");
+            await page.WaitForFunctionAsync("document.getAnimations().every(a => a.playState !== 'running')");
+            Assert.Equal(0, await page.EvaluateAsync<int>("Math.max(0, document.documentElement.scrollWidth - innerWidth)"));
             await Expect(create).ToBeVisibleAsync();
             var artifacts = Environment.GetEnvironmentVariable("AGENTI_MCP_SCREENSHOT_DIR");
             if (!string.IsNullOrEmpty(artifacts))
