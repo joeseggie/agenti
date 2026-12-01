@@ -1,5 +1,5 @@
 name: Set up Podman for Testcontainers
-description: Use the rootful Podman API and retain automatic test-container cleanup.
+description: Use rootful Podman for isolated, ephemeral test runners.
 runs:
   using: composite
   steps:
@@ -87,6 +87,5 @@ runs:
           echo "DOCKER_HOST=unix:///run/podman/podman.sock"
           echo "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/podman/podman.sock"
           echo "TESTCONTAINERS_HOST_OVERRIDE=$host_override"
-          echo "TESTCONTAINERS_RYUK_DISABLED=false"
-          echo "TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true"
+          echo "TESTCONTAINERS_RYUK_DISABLED=true"
         } >> "$GITHUB_ENV"

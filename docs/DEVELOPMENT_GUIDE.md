@@ -66,9 +66,11 @@ registry configuration must not select an uninstalled desktop credential helper.
 Back it up before changing helper/context selectors; use `podman login` for any
 private registries you still need.
 
-GitHub-hosted tests configure `DOCKER_HOST` and the reaper's socket override for
-the Linux Podman API through `.github/actions/setup-podman/action.yml` instead of
-using a Windows VM or this per-user properties file.
+GitHub-hosted test jobs configure Testcontainers for the Linux Podman API through
+`.github/actions/setup-podman/action.yml`. Those ephemeral jobs disable Ryuk
+because its handshake does not complete reliably with Podman there, then
+explicitly remove test containers after each suite. This CI-only workaround does
+not change the local Windows setup above, which keeps Ryuk enabled.
 
 ### Preserving existing local data
 

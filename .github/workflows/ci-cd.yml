@@ -110,47 +110,7 @@ jobs:
         run: dotnet restore tests/EastSeat.Agenti.IntegrationTests/EastSeat.Agenti.IntegrationTests.csproj
 
       - name: Run integration tests
-        shell: bash
-        run: |
-          set -uo pipefail
-          diagnostics="$RUNNER_TEMP/podman-ryuk.log"
-          (
-            log_pids=()
-            trap 'for pid in "${log_pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
-            trap 'exit 0' TERM
-            seen=" "
-            while sleep 1; do
-              containers=$(/usr/bin/podman --remote --url unix:///run/podman/podman.sock ps --all --quiet --filter name=testcontainers-ryuk 2>/dev/null || true)
-              for container in $containers; do
-                case "$seen" in *" $container "*) continue ;; esac
-                seen="$seen$container "
-                echo "Ryuk container $container:"
-                /usr/bin/podman --remote --url unix:///run/podman/podman.sock inspect \
-                  --format '{{.State.Status}} ports={{json .NetworkSettings.Ports}} networks={{json .NetworkSettings.Networks}}' "$container" || true
-                port=$(/usr/bin/podman --remote --url unix:///run/podman/podman.sock port "$container" 8080/tcp | awk -F: 'NR == 1 {print $NF}' || true)
-                for host in 127.0.0.1 10.88.0.1 "$TESTCONTAINERS_HOST_OVERRIDE"; do
-                  if [[ -n "$port" ]] && timeout 2 bash -c 'exec 3<>/dev/tcp/$1/$2' _ "$host" "$port" 2>/dev/null; then
-                    echo "Ryuk TCP port reachable at $host:$port"
-                  else
-                    echo "Ryuk TCP port unavailable at $host:$port"
-                  fi
-                done
-                /usr/bin/podman --remote --url unix:///run/podman/podman.sock logs --follow "$container" >> "$diagnostics" 2>&1 &
-                log_pids+=("$!")
-              done
-            done
-          ) > "$diagnostics" 2>&1 &
-          watcher=$!
-          set +e
-          dotnet test tests/EastSeat.Agenti.IntegrationTests/EastSeat.Agenti.IntegrationTests.csproj --configuration Release --logger trx --results-directory TestResults
-          test_status=$?
-          set -e
-          kill "$watcher" 2>/dev/null || true
-          wait "$watcher" 2>/dev/null || true
-          if [[ "$test_status" -ne 0 ]]; then
-            cat "$diagnostics"
-          fi
-          exit "$test_status"
+        run: dotnet test tests/EastSeat.Agenti.IntegrationTests/EastSeat.Agenti.IntegrationTests.csproj --configuration Release --logger trx --results-directory TestResults
 
       - name: Diagnose Podman after integration failure
         if: failure()
@@ -160,6 +120,15 @@ jobs:
             podman --remote --url unix:///run/podman/podman.sock logs "$container" || true
           done
           sudo journalctl -u podman-api.service --no-pager -n 100 || true
+
+      - name: Clean up Podman test containers
+        if: always()
+        shell: bash
+        run: |
+          containers=$(podman --remote --url unix:///run/podman/podman.sock ps --all --quiet)
+          if [[ -n "$containers" ]]; then
+            podman --remote --url unix:///run/podman/podman.sock rm --force $containers
+          fi
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
@@ -196,47 +165,7 @@ jobs:
         run: pwsh tests/EastSeat.Agenti.E2ETests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
 
       - name: Run E2E tests
-        shell: bash
-        run: |
-          set -uo pipefail
-          diagnostics="$RUNNER_TEMP/podman-ryuk.log"
-          (
-            log_pids=()
-            trap 'for pid in "${log_pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
-            trap 'exit 0' TERM
-            seen=" "
-            while sleep 1; do
-              containers=$(/usr/bin/podman --remote --url unix:///run/podman/podman.sock ps --all --quiet --filter name=testcontainers-ryuk 2>/dev/null || true)
-              for container in $containers; do
-                case "$seen" in *" $container "*) continue ;; esac
-                seen="$seen$container "
-                echo "Ryuk container $container:"
-                /usr/bin/podman --remote --url unix:///run/podman/podman.sock inspect \
-                  --format '{{.State.Status}} ports={{json .NetworkSettings.Ports}} networks={{json .NetworkSettings.Networks}}' "$container" || true
-                port=$(/usr/bin/podman --remote --url unix:///run/podman/podman.sock port "$container" 8080/tcp | awk -F: 'NR == 1 {print $NF}' || true)
-                for host in 127.0.0.1 10.88.0.1 "$TESTCONTAINERS_HOST_OVERRIDE"; do
-                  if [[ -n "$port" ]] && timeout 2 bash -c 'exec 3<>/dev/tcp/$1/$2' _ "$host" "$port" 2>/dev/null; then
-                    echo "Ryuk TCP port reachable at $host:$port"
-                  else
-                    echo "Ryuk TCP port unavailable at $host:$port"
-                  fi
-                done
-                /usr/bin/podman --remote --url unix:///run/podman/podman.sock logs --follow "$container" >> "$diagnostics" 2>&1 &
-                log_pids+=("$!")
-              done
-            done
-          ) > "$diagnostics" 2>&1 &
-          watcher=$!
-          set +e
-          dotnet test tests/EastSeat.Agenti.E2ETests/EastSeat.Agenti.E2ETests.csproj --configuration Release --no-build --filter "Category!=AndroidDevice" --logger trx --results-directory TestResults
-          test_status=$?
-          set -e
-          kill "$watcher" 2>/dev/null || true
-          wait "$watcher" 2>/dev/null || true
-          if [[ "$test_status" -ne 0 ]]; then
-            cat "$diagnostics"
-          fi
-          exit "$test_status"
+        run: dotnet test tests/EastSeat.Agenti.E2ETests/EastSeat.Agenti.E2ETests.csproj --configuration Release --no-build --filter "Category!=AndroidDevice" --logger trx --results-directory TestResults
 
       - name: Diagnose Podman after E2E failure
         if: failure()
@@ -246,6 +175,15 @@ jobs:
             podman --remote --url unix:///run/podman/podman.sock logs "$container" || true
           done
           sudo journalctl -u podman-api.service --no-pager -n 100 || true
+
+      - name: Clean up Podman test containers
+        if: always()
+        shell: bash
+        run: |
+          containers=$(podman --remote --url unix:///run/podman/podman.sock ps --all --quiet)
+          if [[ -n "$containers" ]]; then
+            podman --remote --url unix:///run/podman/podman.sock rm --force $containers
+          fi
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
