@@ -8,27 +8,27 @@ runs:
       run: |
         set -euo pipefail
         case "$(dpkg --print-architecture)" in
-          amd64) ubuntu_archive="http://azure.archive.ubuntu.com/ubuntu" ;;
+          amd64) ubuntu_archive="http://archive.ubuntu.com/ubuntu" ;;
           arm64) ubuntu_archive="http://ports.ubuntu.com/ubuntu-ports" ;;
           *) echo "Unsupported runner architecture." >&2; exit 1 ;;
         esac
 
-        sudo tee /etc/apt/sources.list.d/podman-resolute.list >/dev/null <<EOF
-        deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] ${ubuntu_archive} resolute main universe
+        sudo tee /etc/apt/sources.list.d/podman-questing.list >/dev/null <<EOF
+        deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] ${ubuntu_archive} questing main universe
         EOF
-        sudo tee /etc/apt/preferences.d/podman-resolute >/dev/null <<'EOF'
+        sudo tee /etc/apt/preferences.d/podman-questing >/dev/null <<'EOF'
         Package: *
-        Pin: release n=resolute
+        Pin: release n=questing
         Pin-Priority: 50
 
         Package: podman criu crun skopeo buildah conmon netavark aardvark-dns golang-github-containers-common golang-github-containers-image containers-storage libcompel1
-        Pin: release n=resolute
+        Pin: release n=questing
         Pin-Priority: 500
         EOF
 
         podman_candidate=
         for attempt in {1..3}; do
-          if sudo apt-get update -qq -o Acquire::Retries=2 -o Acquire::https::Timeout=30; then
+          if sudo apt-get update -qq -o Acquire::Retries=2 -o Acquire::http::Timeout=30; then
             podman_candidate=$(apt-cache policy podman | awk '/Candidate:/ { print $2 }')
             if [[ "$podman_candidate" == 5.* ]]; then
               break
@@ -40,7 +40,7 @@ runs:
           fi
           sleep 5
         done
-        sudo apt-get install -y --allow-downgrades criu/resolute crun/resolute podman/resolute skopeo/resolute
+        sudo apt-get install -y --allow-downgrades criu/questing crun/questing podman/questing skopeo/questing
         podman_bin_dir="${RUNNER_TEMP:?RUNNER_TEMP must be set}/podman-install-bin"
         mkdir -p "$podman_bin_dir"
         ln -sf /usr/bin/podman "$podman_bin_dir/podman"
