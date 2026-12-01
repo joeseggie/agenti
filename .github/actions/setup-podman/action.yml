@@ -8,8 +8,7 @@ runs:
       run: |
         set -euo pipefail
         case "$(dpkg --print-architecture)" in
-          amd64) ubuntu_archive="https://archive.ubuntu.com/ubuntu" ;;
-          arm64) ubuntu_archive="https://ports.ubuntu.com/ubuntu-ports" ;;
+          amd64|arm64) ubuntu_archive="https://old-releases.ubuntu.com/ubuntu" ;;
           *) echo "Unsupported runner architecture." >&2; exit 1 ;;
         esac
 
@@ -27,8 +26,8 @@ runs:
         EOF
 
         podman_candidate=
-        for attempt in {1..5}; do
-          if sudo apt-get update -qq -o Acquire::Retries=5; then
+        for attempt in {1..3}; do
+          if sudo apt-get update -qq -o Acquire::Retries=2 -o Acquire::https::Timeout=30; then
             podman_candidate=$(apt-cache policy podman | awk '/Candidate:/ { print $2 }')
             if [[ "$podman_candidate" == 5.* ]]; then
               break
