@@ -15,7 +15,7 @@ runs:
         sudo chmod 660 /run/podman/podman.sock
         ready=false
         for _ in {1..30}; do
-          if curl --fail --silent --show-error --unix-socket /run/podman/podman.sock http://localhost/_ping; then
+          if curl --fail --silent --show-error --noproxy '*' --unix-socket /run/podman/podman.sock http://localhost/_ping; then
             ready=true
             break
           fi
