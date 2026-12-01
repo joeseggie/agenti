@@ -112,6 +112,15 @@ jobs:
       - name: Run integration tests
         run: dotnet test tests/EastSeat.Agenti.IntegrationTests/EastSeat.Agenti.IntegrationTests.csproj --configuration Release --logger trx --results-directory TestResults
 
+      - name: Diagnose Podman after integration failure
+        if: failure()
+        run: |
+          podman --remote --url unix:///run/podman/podman.sock ps --all --no-trunc
+          for container in $(podman --remote --url unix:///run/podman/podman.sock ps --all --quiet); do
+            podman --remote --url unix:///run/podman/podman.sock logs "$container" || true
+          done
+          sudo journalctl -u podman-api.service --no-pager -n 100 || true
+
       - name: Upload test results
         uses: actions/upload-artifact@v4
         if: always()
@@ -148,6 +157,15 @@ jobs:
 
       - name: Run E2E tests
         run: dotnet test tests/EastSeat.Agenti.E2ETests/EastSeat.Agenti.E2ETests.csproj --configuration Release --no-build --filter "Category!=AndroidDevice" --logger trx --results-directory TestResults
+
+      - name: Diagnose Podman after E2E failure
+        if: failure()
+        run: |
+          podman --remote --url unix:///run/podman/podman.sock ps --all --no-trunc
+          for container in $(podman --remote --url unix:///run/podman/podman.sock ps --all --quiet); do
+            podman --remote --url unix:///run/podman/podman.sock logs "$container" || true
+          done
+          sudo journalctl -u podman-api.service --no-pager -n 100 || true
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
