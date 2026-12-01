@@ -8,20 +8,21 @@ runs:
       run: |
         set -euo pipefail
         case "$(dpkg --print-architecture)" in
-          amd64|arm64) ubuntu_archive="https://old-releases.ubuntu.com/ubuntu" ;;
+          amd64) ubuntu_archive="http://azure.archive.ubuntu.com/ubuntu" ;;
+          arm64) ubuntu_archive="http://ports.ubuntu.com/ubuntu-ports" ;;
           *) echo "Unsupported runner architecture." >&2; exit 1 ;;
         esac
 
-        sudo tee /etc/apt/sources.list.d/podman-questing.list >/dev/null <<EOF
-        deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] ${ubuntu_archive} questing main universe
+        sudo tee /etc/apt/sources.list.d/podman-resolute.list >/dev/null <<EOF
+        deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] ${ubuntu_archive} resolute main universe
         EOF
-        sudo tee /etc/apt/preferences.d/podman-questing >/dev/null <<'EOF'
+        sudo tee /etc/apt/preferences.d/podman-resolute >/dev/null <<'EOF'
         Package: *
-        Pin: release n=questing
+        Pin: release n=resolute
         Pin-Priority: 50
 
         Package: podman criu crun skopeo buildah conmon netavark aardvark-dns golang-github-containers-common golang-github-containers-image containers-storage libcompel1
-        Pin: release n=questing
+        Pin: release n=resolute
         Pin-Priority: 500
         EOF
 
@@ -39,7 +40,7 @@ runs:
           fi
           sleep 5
         done
-        sudo apt-get install -y --allow-downgrades criu/questing crun/questing podman/questing skopeo/questing
+        sudo apt-get install -y --allow-downgrades criu/resolute crun/resolute podman/resolute skopeo/resolute
         podman_bin_dir="${RUNNER_TEMP:?RUNNER_TEMP must be set}/podman-install-bin"
         mkdir -p "$podman_bin_dir"
         ln -sf /usr/bin/podman "$podman_bin_dir/podman"
