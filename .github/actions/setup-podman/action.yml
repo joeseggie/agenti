@@ -78,10 +78,9 @@ runs:
           echo "Podman API did not become ready." >&2
           exit 1
         fi
-        host_override=$(/usr/bin/podman --remote --url unix:///run/podman/podman.sock \
-          network inspect podman --format '{{(index .Subnets 0).Gateway}}')
+        host_override=$(ip -4 route get 1.1.1.1 | awk '{ for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit } }')
         if [[ -z "$host_override" ]]; then
-          echo "Podman default network did not provide a gateway address." >&2
+          echo "Could not determine the runner's IPv4 address for Testcontainers." >&2
           exit 1
         fi
         {
