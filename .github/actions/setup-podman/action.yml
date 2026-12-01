@@ -52,12 +52,16 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        sudo systemctl start podman.socket
-        sudo chown "$(id -u):$(id -g)" /run/podman/podman.sock
-        sudo chmod 660 /run/podman/podman.sock
+        sudo systemctl stop podman.socket podman.service || true
+        sudo rm -f /run/podman/podman.sock
+        sudo systemd-run --unit=podman-api --property=Restart=on-failure \
+          /usr/bin/podman system service --time=0 unix:///run/podman/podman.sock
         ready=false
         for _ in {1..30}; do
-          if python3 -c '
+          if [[ -S /run/podman/podman.sock ]]; then
+            sudo chown "$(id -u):$(id -g)" /run/podman/podman.sock
+            sudo chmod 660 /run/podman/podman.sock
+            if python3 -c '
         import socket, sys
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
             connection.settimeout(2)
@@ -65,14 +69,15 @@ runs:
             connection.sendall(b"GET /_ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
             sys.exit(0 if b"200 OK" in connection.recv(256) else 1)
         ' 2>/dev/null; then
-            ready=true
-            break
+              ready=true
+              break
+            fi
           fi
           sleep 1
         done
         if [[ "$ready" != true ]]; then
-          sudo systemctl status podman.socket podman.service --no-pager || true
-          sudo journalctl -u podman.socket -u podman.service --no-pager -n 50 || true
+          sudo systemctl status podman-api.service podman.socket podman.service --no-pager || true
+          sudo journalctl -u podman-api.service -u podman.socket -u podman.service --no-pager -n 50 || true
           echo "Podman API did not become ready." >&2
           exit 1
         fi
