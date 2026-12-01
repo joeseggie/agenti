@@ -32,9 +32,9 @@ Before running queries, you MUST:
 
 ## How to Run Queries
 
-Use the local Docker PostgreSQL client to connect to the Azure server:
+Use the local Podman PostgreSQL client to connect to the Azure server:
 ```bash
-docker exec agenti-postgres psql "<connection-string-from-step-2>" -c "<SQL>"
+podman exec agenti-postgres psql "<connection-string-from-step-2>" -c "<SQL>"
 ```
 
 ## Analysis Queries

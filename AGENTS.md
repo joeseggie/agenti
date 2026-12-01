@@ -904,8 +904,8 @@ dotnet ef database update
 **Test Migrations:**
 ```bash
 # Test on fresh database
-docker-compose down -v
-docker-compose up -d
+podman compose down -v
+podman compose up -d
 dotnet ef database update
 ```
 

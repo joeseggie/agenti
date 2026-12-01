@@ -1,5 +1,6 @@
 using EastSeat.Agenti.Web.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace EastSeat.Agenti.IntegrationTests.Infrastructure;
@@ -28,7 +29,21 @@ public class DatabaseFixture : IAsyncLifetime
             .Build();
 
         await _container.StartAsync();
-        ConnectionString = _container.GetConnectionString();
+        var connectionString = _container.GetConnectionString();
+        if (string.Equals(
+                Environment.GetEnvironmentVariable("TESTCONTAINERS_PODMAN_USE_CONTAINER_IP"),
+                "true",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            var connectionStringBuilder = new NpgsqlConnectionStringBuilder(connectionString)
+            {
+                Host = _container.IpAddress,
+                Port = 5432
+            };
+            connectionString = connectionStringBuilder.ConnectionString;
+        }
+
+        ConnectionString = connectionString;
 
         // Run migrations
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()

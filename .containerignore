@@ -10,9 +10,10 @@
 **/*.user
 **/*.suo
 **/*.md
-**/docker-compose*.yml
-**/Dockerfile
-**/.dockerignore
+**/compose*.yaml
+**/compose*.yml
+**/Containerfile
+**/.containerignore
 **/scripts
 **/.env
 **/.env.*

@@ -9,7 +9,7 @@ The Agenti ERP application has been successfully scaffolded with a vertical slic
 ```
 C:\repos\Agenti/
 ├── Agenti.sln                              # Solution file
-├── docker-compose.yml                      # PostgreSQL container configuration
+├── compose.yaml                            # PostgreSQL container configuration (Podman)
 ├── README.md                                # Project documentation
 ├── .gitignore                              # Git ignore rules
 │
@@ -82,7 +82,7 @@ C:\repos\Agenti/
 | **Framework** | ASP.NET Core | .NET 9 |
 | **Frontend** | Blazor Server | Interactive Server Mode |
 | **UI Component Library** | MudBlazor | 8.15.0 |
-| **Database** | PostgreSQL | 16 (Docker) |
+| **Database** | PostgreSQL | 16 (Podman Desktop / Podman) |
 | **Database Access** | EF Core | 9.0 |
 | **PostgreSQL Driver** | Npgsql | 9.0.0 |
 | **Authentication** | ASP.NET Identity | Built-in |
@@ -109,7 +109,7 @@ C:\repos\Agenti/
 - ✅ PostgreSQL connection string configured
 - ✅ Development logging enabled
 
-### 4. **docker-compose.yml**
+### 4. **compose.yaml**
 - ✅ PostgreSQL 16 Alpine image
 - ✅ Automatic health checks
 - ✅ Volume persistence
@@ -153,7 +153,7 @@ Server=localhost;Port=5432;Database=agenti_dev;User Id=<user>;Password=<password
 ### 1. **Start PostgreSQL**
 ```bash
 cd C:\repos\Agenti
-docker-compose up -d
+podman compose up -d
 ```
 
 ### 2. **Apply Migrations**
@@ -194,7 +194,7 @@ Access at: `https://localhost:7001`
 2. **Vertical Slice Structure**: Each feature is self-contained with Models, Services, and Components
 3. **Shared Foundation**: Domain entities and infrastructure shared via `Shared/` folder
 4. **MudBlazor Integration**: Ready for UI component development
-5. **PostgreSQL**: Configured for local dev (Docker) and production (Azure)
+5. **PostgreSQL**: Configured for local dev (Podman Desktop / Podman) and production (Azure)
 6. **ASP.NET Identity**: Configured with custom ApplicationUser properties
 7. **Interactive Server Mode**: Enabled for all Blazor Server rendering
 

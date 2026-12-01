@@ -91,12 +91,15 @@ jobs:
 
   test-integration:
     name: Integration Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Set up Podman
+        uses: ./.github/actions/setup-podman
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -108,6 +111,24 @@ jobs:
 
       - name: Run integration tests
         run: dotnet test tests/EastSeat.Agenti.IntegrationTests/EastSeat.Agenti.IntegrationTests.csproj --configuration Release --logger trx --results-directory TestResults
+
+      - name: Diagnose Podman after integration failure
+        if: failure()
+        run: |
+          podman --remote --url unix:///run/podman/podman.sock ps --all --no-trunc
+          for container in $(podman --remote --url unix:///run/podman/podman.sock ps --all --quiet); do
+            podman --remote --url unix:///run/podman/podman.sock logs "$container" || true
+          done
+          sudo journalctl -u podman-api.service --no-pager -n 100 || true
+
+      - name: Clean up Podman test containers
+        if: always()
+        shell: bash
+        run: |
+          containers=$(podman --remote --url unix:///run/podman/podman.sock ps --all --quiet)
+          if [[ -n "$containers" ]]; then
+            podman --remote --url unix:///run/podman/podman.sock rm --force $containers
+          fi
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
@@ -126,6 +147,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Set up Podman
+        uses: ./.github/actions/setup-podman
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
@@ -142,6 +166,24 @@ jobs:
 
       - name: Run E2E tests
         run: dotnet test tests/EastSeat.Agenti.E2ETests/EastSeat.Agenti.E2ETests.csproj --configuration Release --no-build --filter "Category!=AndroidDevice" --logger trx --results-directory TestResults
+
+      - name: Diagnose Podman after E2E failure
+        if: failure()
+        run: |
+          podman --remote --url unix:///run/podman/podman.sock ps --all --no-trunc
+          for container in $(podman --remote --url unix:///run/podman/podman.sock ps --all --quiet); do
+            podman --remote --url unix:///run/podman/podman.sock logs "$container" || true
+          done
+          sudo journalctl -u podman-api.service --no-pager -n 100 || true
+
+      - name: Clean up Podman test containers
+        if: always()
+        shell: bash
+        run: |
+          containers=$(podman --remote --url unix:///run/podman/podman.sock ps --all --quiet)
+          if [[ -n "$containers" ]]; then
+            podman --remote --url unix:///run/podman/podman.sock rm --force $containers
+          fi
 
       - name: Upload test results
         uses: actions/upload-artifact@v4

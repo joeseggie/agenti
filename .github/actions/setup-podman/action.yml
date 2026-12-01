@@ -1,0 +1,55 @@
+name: Set up Podman for Testcontainers
+description: Use rootful Podman for isolated, ephemeral test runners.
+runs:
+  using: composite
+  steps:
+    - name: Install Podman from Ubuntu archive
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update -qq -o Acquire::Retries=2 -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=30
+        sudo apt-get install -y podman
+        podman_bin_dir="${RUNNER_TEMP:?RUNNER_TEMP must be set}/podman-install-bin"
+        mkdir -p "$podman_bin_dir"
+        ln -sf /usr/bin/podman "$podman_bin_dir/podman"
+        echo "$podman_bin_dir" >> "$GITHUB_PATH"
+        export PATH="$podman_bin_dir:$PATH"
+        podman --version
+
+    - name: Start Podman API
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo systemctl stop podman.socket podman.service || true
+        sudo rm -f /run/podman/podman.sock
+        sudo systemd-run --unit=podman-api --property=Restart=on-failure \
+          /usr/bin/podman system service --time=0 unix:///run/podman/podman.sock
+        sudo chmod 755 /run/podman
+        ready=false
+        for _ in {1..30}; do
+          if [[ -S /run/podman/podman.sock ]]; then
+            sudo chown "$(id -u):$(id -g)" /run/podman/podman.sock
+            sudo chmod 660 /run/podman/podman.sock
+            if /usr/bin/podman --remote --url unix:///run/podman/podman.sock info >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+          fi
+          sleep 1
+        done
+        if [[ "$ready" != true ]]; then
+          stat -c '%A %U:%G %n' /run/podman || true
+          stat -c '%A %U:%G %n' /run/podman/podman.sock || true
+          /usr/bin/podman --remote --url unix:///run/podman/podman.sock info || true
+          sudo systemctl status podman-api.service podman.socket podman.service --no-pager || true
+          sudo journalctl -u podman-api.service -u podman.socket -u podman.service --no-pager -n 50 || true
+          echo "Podman API did not become ready." >&2
+          exit 1
+        fi
+        {
+          echo "DOCKER_HOST=unix:///run/podman/podman.sock"
+          echo "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/podman/podman.sock"
+          echo "TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1"
+          echo "TESTCONTAINERS_PODMAN_USE_CONTAINER_IP=true"
+          echo "TESTCONTAINERS_RYUK_DISABLED=true"
+        } >> "$GITHUB_ENV"
