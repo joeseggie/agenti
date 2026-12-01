@@ -46,14 +46,9 @@ runs:
           echo "Podman API did not become ready." >&2
           exit 1
         fi
-        host_override=$(hostname -I | awk '{print $1}')
-        if [[ -z "$host_override" ]]; then
-          echo "Could not determine the runner's IPv4 address for Testcontainers." >&2
-          exit 1
-        fi
         {
           echo "DOCKER_HOST=unix:///run/podman/podman.sock"
           echo "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/podman/podman.sock"
-          echo "TESTCONTAINERS_HOST_OVERRIDE=$host_override"
+          echo "TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1"
           echo "TESTCONTAINERS_RYUK_DISABLED=true"
         } >> "$GITHUB_ENV"
