@@ -50,5 +50,6 @@ runs:
           echo "DOCKER_HOST=unix:///run/podman/podman.sock"
           echo "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/podman/podman.sock"
           echo "TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1"
+          echo "TESTCONTAINERS_PODMAN_USE_CONTAINER_IP=true"
           echo "TESTCONTAINERS_RYUK_DISABLED=true"
         } >> "$GITHUB_ENV"

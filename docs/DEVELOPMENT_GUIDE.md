@@ -67,10 +67,12 @@ Back it up before changing helper/context selectors; use `podman login` for any
 private registries you still need.
 
 GitHub-hosted test jobs configure Testcontainers for the Linux Podman API through
-`.github/actions/setup-podman/action.yml`. Those ephemeral jobs disable Ryuk
-because its handshake does not complete reliably with Podman there, then
-explicitly remove test containers after each suite. This CI-only workaround does
-not change the local Windows setup above, which keeps Ryuk enabled.
+`.github/actions/setup-podman/action.yml`. Those ephemeral jobs use each
+PostgreSQL container's Podman bridge IP because host-published ports are not
+reachable from the runner, disable Ryuk because its handshake does not complete
+reliably there, then explicitly remove test containers after each suite. This
+CI-only workaround does not change the local Windows setup above, which keeps
+Ryuk enabled.
 
 ### Preserving existing local data
 
