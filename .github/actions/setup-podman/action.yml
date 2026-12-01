@@ -10,22 +10,7 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        sudo install -d -m 755 /run/podman
-        sudo podman system service --time=0 unix:///run/podman/podman.sock \
-          > "$RUNNER_TEMP/podman-service.log" 2>&1 &
-        service_pid=$!
-        echo "$service_pid" > "$RUNNER_TEMP/podman-service.pid"
-        for _ in {1..30}; do
-          if sudo test -S /run/podman/podman.sock; then
-            break
-          fi
-          sleep 1
-        done
-        if ! sudo test -S /run/podman/podman.sock; then
-          cat "$RUNNER_TEMP/podman-service.log"
-          echo "Podman API socket was not created." >&2
-          exit 1
-        fi
+        sudo systemctl start podman.socket
         sudo chown "$(id -u):$(id -g)" /run/podman/podman.sock
         sudo chmod 660 /run/podman/podman.sock
         ready=false
@@ -37,7 +22,8 @@ runs:
           sleep 1
         done
         if [[ "$ready" != true ]]; then
-          cat "$RUNNER_TEMP/podman-service.log"
+          sudo systemctl status podman.socket podman.service --no-pager || true
+          sudo journalctl -u podman.socket -u podman.service --no-pager -n 50 || true
           echo "Podman API did not become ready." >&2
           exit 1
         fi
