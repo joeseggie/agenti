@@ -17,7 +17,7 @@ This guide provides step-by-step instructions for configuring and deploying the 
 
 - Azure subscription with permissions to create resources
 - Azure CLI installed (`az` command)
-- Docker installed (for container builds)
+- Podman Desktop with a running Podman machine (for container builds)
 - .NET 10 SDK installed
 - Access to the Agenti repository
 
@@ -111,7 +111,10 @@ To adjust retention in Azure Portal:
 
 ## Azure Container Apps Deployment
 
-### Step 1: Build and Push Docker Image
+### Step 1: Build and Push Container Image
+
+The `--format docker` compatibility flag preserves the image's `HEALTHCHECK`;
+the build and runtime engine remains Podman.
 
 **Option A: Azure Container Registry (Recommended)**
 
@@ -120,18 +123,20 @@ To adjust retention in Azure Portal:
 az acr create --name agentiregistry --resource-group agenti-rg --sku Basic
 
 # Log in
-az acr login --name agentiregistry
+az acr login --name agentiregistry --expose-token --query accessToken -o tsv | \
+  podman login agentiregistry.azurecr.io --username 00000000-0000-0000-0000-000000000000 --password-stdin
 
 # Build and push
-docker build -t agentiregistry.azurecr.io/agenti:latest .
-docker push agentiregistry.azurecr.io/agenti:latest
+podman build --format docker -f EastSeat.Agenti.Web/Containerfile -t agentiregistry.azurecr.io/agenti:latest .
+podman push agentiregistry.azurecr.io/agenti:latest
 ```
 
-**Option B: Docker Hub**
+**Option B: Another OCI registry**
 
 ```bash
-docker build -t yourusername/agenti:latest .
-docker push yourusername/agenti:latest
+podman login <registry-host>
+podman build --format docker -f EastSeat.Agenti.Web/Containerfile -t <registry-host>/yourusername/agenti:latest .
+podman push <registry-host>/yourusername/agenti:latest
 ```
 
 ### Step 2: Create Azure Container Apps Environment

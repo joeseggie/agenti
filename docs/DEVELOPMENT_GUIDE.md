@@ -1,17 +1,119 @@
 # Development Guide - Agenti ERP
 
+## Container Runtime Setup (Windows)
+
+Use [Podman Desktop](https://podman-desktop.io/docs/intro) and its WSL 2 Podman
+engine. Install the .NET 10 SDK separately. WSL 2 must already be enabled;
+follow the [Windows prerequisites](https://podman-desktop.io/docs/installation/windows-install)
+if it is not. Enabling virtualization may require administrator approval and a
+restart; do not interrupt other WSL workloads.
+
+Install Podman Desktop using its Windows installer (select **Only for me**), then
+install the engine and a standalone Compose provider:
+
+```powershell
+winget install --id RedHat.Podman --exact --source winget
+winget install --id Docker.DockerCompose --exact --source winget
+```
+
+Open a new PowerShell window after installation. Create the machine once:
+
+```powershell
+podman machine init --rootful --now
+# On later sessions, start the existing machine if it is stopped:
+podman machine start
+podman info
+```
+
+Rootful refers only to the engine inside this dedicated VM. It supports the
+Testcontainers resource reaper without disabling cleanup; the application image
+still runs as the non-root `app` user. Do not switch an existing machine between
+rootless and rootful to recover data: they have separate container/volume stores.
+
+Select the independently installed Compose executable explicitly:
+
+```powershell
+$compose = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\docker-compose.exe'
+if (-not (Test-Path $compose)) { throw 'Install the standalone Compose package first.' }
+$env:PODMAN_COMPOSE_PROVIDER = $compose
+[Environment]::SetEnvironmentVariable('PODMAN_COMPOSE_PROVIDER', $compose, 'User')
+podman compose version
+```
+
+The provider's executable/package name and the `DOCKER_*` settings below are
+compatibility interfaces, not an additional container engine. Compose talks to
+Podman; no other desktop runtime or `docker` CLI is required. Podman Desktop can
+also [install a standalone Compose provider](https://podman-desktop.io/docs/compose/setting-up-compose).
+If using that option, set `PODMAN_COMPOSE_PROVIDER` to its actual independent path.
+
+Configure .NET Testcontainers in `%USERPROFILE%\.testcontainers.properties`
+(merge these entries if the file already exists):
+
+```properties
+docker.host=npipe://./pipe/podman-machine-default
+docker.socket.override=/run/podman/podman.sock
+host.override=127.0.0.1
+ryuk.disabled=false
+```
+
+For a differently named machine, obtain its pipe with
+`podman machine inspect --format '{{.ConnectionInfo.PodmanPipe.Path}}'`.
+Do **not** persist `DOCKER_HOST` on Windows: `podman compose` supplies its own
+Go-compatible pipe URI, while .NET requires the two-slash URI above. Remove stale
+`DOCKER_HOST`/`DOCKER_CONTEXT` environment overrides and conflicting
+`TESTCONTAINERS_*` overrides; restart IDEs/terminals afterward. The existing
+registry configuration must not select an uninstalled desktop credential helper.
+Back it up before changing helper/context selectors; use `podman login` for any
+private registries you still need.
+
+GitHub-hosted tests configure `DOCKER_HOST` and the reaper's socket override for
+the Linux Podman API through `.github/actions/setup-podman/action.yml` instead of
+using a Windows VM or this per-user properties file.
+
+### Preserving existing local data
+
+Before replacing a container runtime, stop application writers, save a private
+logical PostgreSQL cluster dump, then stop PostgreSQL cleanly and archive every
+named/anonymous volume. Keep backups outside the repository with access limited
+to your account. Import into **new, empty** Podman volumes and verify the source
+and destination file contents before starting PostgreSQL. Cold-volume migration
+requires the matching PostgreSQL major version/image and preserved ownership.
+Do not delete the old runtime or backups until the app and restored data work.
+
+`compose.yaml` uses the stable project name `agenti` and volume
+`agenti_postgres_data`, independent of the checkout directory. This avoids
+silently creating an empty database when switching worktrees. Only one checkout
+can run this shared development container/port at a time; test databases use
+separate disposable volumes and random ports. `podman compose down` preserves
+the development volume; **`down -v` deletes it**.
+
 ## Quick Start
 
 ### 1. Start PostgreSQL Database
-```bash
+```powershell
 cd C:\repos\Agenti
-docker-compose up -d
+Copy-Item .env.example .env
+# Set POSTGRES_PASSWORD in .env before starting the database.
+podman compose up -d
 ```
 
 Verify connection:
 ```bash
-docker-compose exec postgres psql -U agenti_user -d agenti_dev -c "SELECT 1"
+podman compose exec postgres psql -U agenti_user -d agenti_dev -c "SELECT 1"
 ```
+
+The database binds only to `127.0.0.1:5432`. Adjust the user/database above if
+you changed them in `.env`. The web app does not load Compose's `.env`: configure
+the same credentials using user secrets (never commit them):
+
+```powershell
+dotnet user-secrets set 'ConnectionStrings:DefaultConnection' 'Host=127.0.0.1;Port=5432;Database=agenti_dev;Username=agenti_user;Password=<your-local-password>' --project EastSeat.Agenti.Web
+dotnet user-secrets set 'Jwt:Key' '<a-random-secret-at-least-32-characters>' --project EastSeat.Agenti.Web
+dotnet dev-certs https --trust
+```
+
+Replace placeholders privately. Do not overwrite an existing `.env` or
+user-secrets configuration when working with a migrated database.
 
 ### 2. Build the Solution
 ```bash
@@ -27,12 +129,12 @@ dotnet ef database update
 
 ### 4. Run the Application
 ```bash
-dotnet run
+dotnet run --launch-profile https
 ```
 
 The app will be available at:
-- **HTTPS**: `https://localhost:7001`
-- **HTTP**: `http://localhost:5113` (if unencrypted is enabled)
+- **HTTPS**: `https://localhost:7060`
+- **HTTP**: `http://localhost:5010`
 
 ## Project Navigation
 
@@ -84,13 +186,13 @@ dotnet ef database update
 
 ### View Current Schema
 ```bash
-docker-compose exec postgres psql -U agenti_user -d agenti_dev -c "\dt"
+podman compose exec postgres psql -U agenti_user -d agenti_dev -c "\dt"
 ```
 
 ### Drop & Recreate Database
 ```bash
-docker-compose down -v
-docker-compose up -d
+podman compose down -v
+podman compose up -d
 dotnet ef database update
 ```
 
@@ -198,12 +300,12 @@ Add to `appsettings.json`:
 
 1. **Check PostgreSQL is running**:
    ```bash
-   docker ps | grep agenti-postgres
+   podman ps --filter name=agenti-postgres
    ```
 
 2. **Test database connection**:
    ```bash
-   docker-compose exec postgres pg_isready -U agenti_user
+   podman compose exec postgres pg_isready -U agenti_user -d agenti_dev
    ```
 
 3. **Verify application build**:
@@ -226,8 +328,15 @@ Add to `appsettings.json`:
 | Update database | `dotnet ef database update` |
 | View migrations | `dotnet ef migrations list` |
 | Drop database | `dotnet ef database drop` |
-| Stop containers | `docker-compose down` |
-| View logs | `docker-compose logs -f postgres` |
+| Stop containers | `podman compose down` |
+| View logs | `podman compose logs -f postgres` |
+| Build web image | `podman build --format docker -f EastSeat.Agenti.Web/Containerfile -t agenti .` |
+
+The image format flag retains `HEALTHCHECK` metadata, which Podman's default OCI
+format omits; it does not select a different container runtime. If a build stalls
+on package downloads, check DNS on both Windows and the Podman machine. A
+network-approved resolver can be supplied for that build with `--dns <resolver-ip>`
+without changing the computer's or other WSL distributions' DNS configuration.
 
 ## Troubleshooting
 
@@ -250,8 +359,8 @@ Fully supplied v1-format files remain compatible and retain bank-anchor checks.
 Use the .NET 10 SDK. PostgreSQL integration and browser tests start their own
 PostgreSQL 16 Testcontainers with generated credentials and random ports. They
 never use `ConnectionStrings__DefaultConnection` for a development or production
-database. Docker must be running; no shared PostgreSQL service or test password
-secret is required in CI.
+database. Podman must be running with the API/reaper settings above; no shared
+PostgreSQL service or test password secret is required in CI.
 
 ```powershell
 dotnet test tests\EastSeat.Agenti.UnitTests\EastSeat.Agenti.UnitTests.csproj
@@ -296,9 +405,12 @@ Pausing enrollment must not downgrade existing modern sessions or replay their
 settlements.
 
 ### PostgreSQL Connection Issues
-- Check if container is running: `docker ps`
-- View logs: `docker-compose logs postgres`
-- Verify credentials in `appsettings.json`
+- Check the runtime: `podman machine list`, `podman info`
+- Check if container is running: `podman ps`
+- View logs: `podman compose logs postgres`
+- Verify credentials in `.env` and private .NET user secrets
+- Check `/health/ready` on the running app; a successful liveness response alone
+  does not verify PostgreSQL connectivity
 
 ### EF Migration Issues
 - Ensure project builds first: `dotnet build`

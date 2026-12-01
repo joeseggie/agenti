@@ -2,15 +2,9 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Copy solution and project files
-COPY Agenti.slnx ./
+# Restore only the web project; mobile workloads are not needed in this image.
 COPY EastSeat.Agenti.Web/EastSeat.Agenti.Web.csproj EastSeat.Agenti.Web/
-COPY tests/EastSeat.Agenti.UnitTests/EastSeat.Agenti.UnitTests.csproj tests/EastSeat.Agenti.UnitTests/
-COPY tests/EastSeat.Agenti.IntegrationTests/EastSeat.Agenti.IntegrationTests.csproj tests/EastSeat.Agenti.IntegrationTests/
-COPY tests/EastSeat.Agenti.E2ETests/EastSeat.Agenti.E2ETests.csproj tests/EastSeat.Agenti.E2ETests/
-
-# Restore dependencies
-RUN dotnet restore
+RUN dotnet restore EastSeat.Agenti.Web/EastSeat.Agenti.Web.csproj
 
 # Copy remaining source code
 COPY . .
@@ -22,6 +16,9 @@ RUN dotnet publish -c Release -o /app/publish --no-restore
 # Runtime stage
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 
 # Copy published app
 COPY --from=build /app/publish .

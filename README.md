@@ -7,6 +7,7 @@ Agenti is a banking agency ERP system built with **ASP.NET Core Blazor Server** 
 - **Framework**: ASP.NET Core Blazor Server (.NET 10)
 - **Mobile**: .NET MAUI Android (`EastSeat.Agenti.Android`)
 - **Database**: PostgreSQL 16
+- **Local containers**: Podman Desktop + Podman (WSL 2 on Windows), standalone Compose
 - **ORM**: Entity Framework Core 10 + Npgsql
 - **Authentication**: ASP.NET Identity (web) + JWT Bearer (API)
 - **UI**: MudBlazor
@@ -54,7 +55,10 @@ Located under `EastSeat.Agenti.Web/Features/`:
 ### Prerequisites
 
 - .NET 10 SDK
-- Docker + Docker Compose
+- [Podman Desktop and Podman](https://podman-desktop.io/docs/installation/windows-install)
+  with a running rootful WSL 2 machine and an independent Compose provider.
+  Follow [the Windows setup and test configuration](docs/DEVELOPMENT_GUIDE.md#container-runtime-setup-windows)
+  before starting the database or running integration/browser tests.
 - MAUI Android workload (required only when building Android project):
   ```bash
   dotnet workload install maui-android
@@ -62,34 +66,38 @@ Located under `EastSeat.Agenti.Web/Features/`:
 
 ### 1) Configure local environment
 
-```bash
-cp .env.example .env
+```powershell
+Copy-Item .env.example .env
 # Edit .env and set POSTGRES_PASSWORD
 ```
 
 ### 2) Start PostgreSQL
 
 ```bash
-docker-compose up -d
+podman compose up -d
 ```
 
 ### 3) Verify database connection
 
 ```bash
-docker-compose exec postgres psql -U ${POSTGRES_USER:-agenti_user} -d ${POSTGRES_DB:-agenti_dev} -c "SELECT 1"
+podman compose exec postgres psql -U agenti_user -d agenti_dev -c "SELECT 1"
 ```
 
 ### 4) Run the web app
 
+Configure `ConnectionStrings:DefaultConnection` and `Jwt:Key` in .NET user
+secrets as described in the development guide. Compose reads `.env`; the web
+application does not. Use the same database credentials in both places.
+
 ```bash
 cd EastSeat.Agenti.Web
-dotnet run
+dotnet run --launch-profile https
 ```
 
 Application URLs:
 
-- Web UI: `https://localhost:7001`
-- Swagger (dev): `https://localhost:7001/api/docs`
+- Web UI: `https://localhost:7060` (HTTP: `http://localhost:5010`)
+- Swagger (dev): `https://localhost:7060/api/docs`
 
 > Note: Migrations are auto-applied on app startup (`db.Database.MigrateAsync()`).
 
@@ -116,8 +124,8 @@ GitHub Actions workflow (`.github/workflows/ci-cd.yml`) runs:
 
 1. Build (including MAUI Android workload install)
 2. Unit tests
-3. Integration tests (PostgreSQL service container)
-4. E2E tests (PostgreSQL service container)
+3. Integration tests (disposable PostgreSQL Testcontainers on Podman)
+4. E2E tests (disposable PostgreSQL Testcontainers on Podman and Playwright)
 5. Deploy to Azure App Service on `main` pushes
 
 ## Documentation

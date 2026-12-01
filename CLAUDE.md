@@ -10,7 +10,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - Framework: ASP.NET Core Blazor Server (.NET 10)
 - Mobile: .NET MAUI Android app (`EastSeat.Agenti.Android`)
-- Database: PostgreSQL 16 (via Docker)
+- Database: PostgreSQL 16 (via Podman Desktop / Podman)
+- Container tooling: standalone Compose, `compose.yaml`, `Containerfile`, `.containerignore`
 - ORM: Entity Framework Core 10 + Npgsql
 - UI: MudBlazor 8.15
 - Auth: ASP.NET Core Identity (cookie-based for web) + JWT Bearer (for Android API)
@@ -43,10 +44,10 @@ Agenti.slnx
 
 ```bash
 # Start PostgreSQL container
-docker-compose up -d
+podman compose up -d
 
 # Verify database connection
-docker-compose exec postgres psql -U agenti_user -d agenti_dev -c "SELECT 1"
+podman compose exec postgres psql -U agenti_user -d agenti_dev -c "SELECT 1"
 
 # Apply migrations
 cd EastSeat.Agenti.Web
@@ -56,8 +57,8 @@ dotnet ef database update
 dotnet ef migrations add MigrationName --output-dir Data/Migrations
 
 # Drop and recreate database (warning: destructive)
-docker-compose down -v
-docker-compose up -d
+podman compose down -v
+podman compose up -d
 cd EastSeat.Agenti.Web
 dotnet ef database update
 ```
@@ -74,7 +75,7 @@ dotnet build
 
 # Run web application (from EastSeat.Agenti.Web directory)
 cd EastSeat.Agenti.Web
-dotnet run
+dotnet run --launch-profile https
 
 # Clean build
 dotnet clean && dotnet build
@@ -90,24 +91,28 @@ dotnet test tests/EastSeat.Agenti.E2ETests
 
 Application URLs:
 
-- HTTPS: `https://localhost:7001`
-- HTTP: `http://localhost:5113` (if enabled)
-- Swagger UI (dev only): `https://localhost:7001/api/docs`
+- HTTPS: `https://localhost:7060` (`https` launch profile)
+- HTTP: `http://localhost:5010` (default `http` launch profile)
+- Swagger UI (dev only): `https://localhost:7060/api/docs`
 
-### Docker
+### Podman Desktop
+
+Follow [Windows container setup](docs/DEVELOPMENT_GUIDE.md#container-runtime-setup-windows)
+for the rootful WSL 2 machine, standalone Compose provider and Testcontainers
+API environment. Start the machine before using the commands below.
 
 ```bash
 # Stop containers
-docker-compose down
+podman compose down
 
 # View PostgreSQL logs
-docker-compose logs -f postgres
+podman compose logs -f postgres
 
 # Check container status
-docker ps | grep agenti-postgres
+podman ps --filter name=agenti-postgres
 
-# Build production Docker image
-docker build -f EastSeat.Agenti.Web/Dockerfile -t agenti .
+# Build production image, retaining its embedded health check
+podman build --format docker -f EastSeat.Agenti.Web/Containerfile -t agenti .
 ```
 
 ## Architecture
@@ -444,12 +449,15 @@ dotnet test tests/EastSeat.Agenti.E2ETests
 - **`.github/workflows/ci-cd.yml`** - Build → Unit Tests → Integration Tests → E2E Tests → Deploy to Azure App Service (triggers on push to `main`)
 - **`.github/workflows/infrastructure.yml`** - Provisions Azure infrastructure (PostgreSQL Flexible Server, App Service Plan B1 Linux, Web App) via `workflow_dispatch`
 
-### Dockerfile
+### Containerfile
 
-`EastSeat.Agenti.Web/Dockerfile` — Multi-stage build:
+`EastSeat.Agenti.Web/Containerfile` — Multi-stage Podman build:
 
 1. **Build stage:** `dotnet/sdk:10.0` → restore, build, publish
 2. **Runtime stage:** `dotnet/aspnet:10.0` → runs as non-root `app` user on port 8080
+
+Use `--format docker` to retain the image's `HEALTHCHECK` metadata; Podman's
+default OCI format omits it. This format flag does not require another runtime.
 
 ### Azure Deployment
 
@@ -610,14 +618,14 @@ git branch -d feature/{feature-name}
 - Dual authentication: Identity cookies (web) + JWT Bearer (API)
 - All vault adjustments require dual approval
 - Audit logs track user actions on sensitive entities
-- Docker container runs as non-root user
+- Application container runs as non-root user
 
 ## Troubleshooting
 
 **PostgreSQL connection issues:**
 
-- Ensure Docker container running: `docker ps`
-- Check logs: `docker-compose logs postgres`
+- Ensure Podman machine and container are running: `podman machine list`, `podman ps`
+- Check logs: `podman compose logs postgres`
 - Verify connection string in `appsettings.json` or user secrets
 
 **Migration errors:**

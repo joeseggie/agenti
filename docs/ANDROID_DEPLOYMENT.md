@@ -131,7 +131,8 @@ export Jwt__Audience="EastSeat.Agenti.Android"
 export Jwt__ExpiryMinutes="60"
 ```
 
-For Docker deployments, add to `docker-compose.yml`:
+For Podman deployments, add to the web service in your deployment `compose.yaml`
+(the repository's development Compose file runs only PostgreSQL):
 
 ```yaml
 environment:

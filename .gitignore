@@ -111,12 +111,11 @@ $RECYCLE.BIN/
 # macOS
 .DS_Store
 
-### Docker and DevOps ###
-# Docker
-docker-compose.override.yml
-.docker/
-Dockerfile.local
-*.dockerignore
+### Containers and DevOps ###
+compose.override.yaml
+compose.override.yml
+.containers/
+Containerfile.local
 
 # Terraform
 .terraform/

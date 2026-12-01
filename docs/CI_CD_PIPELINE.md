@@ -72,13 +72,17 @@ push/PR ──► Build ──┬──► Unit Tests ────────�
 - Uploads TRX test results (retained 7 days)
 
 #### 3. Integration Tests
-- Spins up a PostgreSQL 16 service container
+- Starts the rootful Podman API using `.github/actions/setup-podman`
+- Creates disposable PostgreSQL 16 Testcontainers with generated credentials
 - Runs `EastSeat.Agenti.IntegrationTests` with a real database
-- Connection string injected via `ConnectionStrings__DefaultConnection` env var
+- Uses `DOCKER_HOST=unix:///run/podman/podman.sock` for the compatible API;
+  the reaper uses `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/podman/podman.sock`
+- Retains automatic resource-reaper cleanup; no shared database or database secret
 
 #### 4. E2E Tests
-- Spins up a PostgreSQL 16 service container
+- Uses the same Podman setup and disposable PostgreSQL databases
 - Runs `EastSeat.Agenti.E2ETests` against a real database
+- Installs Chromium for Playwright and excludes the separate Android-device tests
 
 #### 5. Deploy (main branch only)
 - **Condition:** Only runs on push to `main` (not on PRs)
@@ -133,7 +137,6 @@ Configure these in **Settings > Secrets and variables > Actions**:
 | `AZURE_CLIENT_ID` | Azure AD app registration client ID | `az ad app show --id <app-id> --query appId -o tsv` |
 | `AZURE_TENANT_ID` | Azure AD tenant ID | `az account show --query tenantId -o tsv` |
 | `AZURE_SUBSCRIPTION_ID` | Azure subscription ID | `az account show --query id -o tsv` |
-| `TEST_DB_PASSWORD` | Password for CI test databases | Any secure password (used only in CI) |
 
 ### GitHub Environments
 
@@ -226,7 +229,7 @@ Check the application logs:
 az webapp log tail --name agenti --resource-group agenti-rg
 ```
 
-Check the Docker container logs (App Service runs the app in a container):
+Check the container logs (App Service runs the app in a container):
 ```bash
 az webapp log download --name agenti --resource-group agenti-rg --log-file logs.zip
 ```

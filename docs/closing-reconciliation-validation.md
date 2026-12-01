@@ -19,7 +19,7 @@ read-only archive rather than deleting financial history.
 - Shared Windows development machine; existing .NET SDKs/workloads were used
   without upgrading frameworks or changing global tool settings. Targets remain
   `net10.0` and `net10.0-android`; the default installed SDK was a .NET 11 preview.
-- Docker Desktop supplied fresh `postgres:16-alpine` Testcontainers databases
+- The then-configured container runtime supplied fresh `postgres:16-alpine` Testcontainers databases
   with generated test credentials and dynamically allocated ports. Migrations
   ran only against these disposable databases.
 - `BankingApplicationFactory` explicitly supplied the container connection,
@@ -35,7 +35,7 @@ read-only archive rather than deleting financial history.
 - Admin used the normal login page. Agent/Supervisor and isolation scenarios
   used test-issued authenticated sessions; they were not all manual login tests.
 - Test hosts and containers were disposed after execution. No local app was left
-  running, and shared Docker Desktop was not stopped.
+  running, and the shared container runtime was not stopped.
 
 Archive-write guards remain enabled while tests execute. Integration cleanup
 temporarily disables triggers only on its isolated Testcontainers cleanup
@@ -65,8 +65,11 @@ and E2E projects are **not** claimed as passed.
 
 ### Commands executed
 
-Run from the repository root with existing restored dependencies and Docker
-available. Commands were serialized where they share Web build outputs.
+These are historical execution commands, not a Podman validation claim. To rerun
+them now, first configure Podman using the
+[development guide](DEVELOPMENT_GUIDE.md#container-runtime-setup-windows).
+Run from the repository root with restored dependencies and the runtime available.
+Commands were serialized where they share Web build outputs.
 
 ```powershell
 dotnet test .\tests\EastSeat.Agenti.UnitTests\EastSeat.Agenti.UnitTests.csproj --no-restore --filter 'FullyQualifiedName~BankReconciliation|FullyQualifiedName~CashCountServiceTests|FullyQualifiedName~CashSessionServiceTests|FullyQualifiedName~WalletAdjustmentServiceTests|FullyQualifiedName~VaultServiceTests|FullyQualifiedName~BankingApiClientTests' --blame-hang --blame-hang-timeout 90s --blame-hang-dump-type none --verbosity quiet --logger 'trx;LogFileName=closing-reconciliation-regressions.trx'
