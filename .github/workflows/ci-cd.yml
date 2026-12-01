@@ -127,6 +127,14 @@ jobs:
                 echo "Ryuk container $container:"
                 /usr/bin/podman --remote --url unix:///run/podman/podman.sock inspect \
                   --format '{{.State.Status}} ports={{json .NetworkSettings.Ports}} networks={{json .NetworkSettings.Networks}}' "$container" || true
+                port=$(/usr/bin/podman --remote --url unix:///run/podman/podman.sock port "$container" 8080/tcp | awk -F: 'NR == 1 {print $NF}' || true)
+                for host in 127.0.0.1 10.88.0.1 "$TESTCONTAINERS_HOST_OVERRIDE"; do
+                  if [[ -n "$port" ]] && timeout 2 bash -c 'exec 3<>/dev/tcp/$1/$2' _ "$host" "$port" 2>/dev/null; then
+                    echo "Ryuk TCP port reachable at $host:$port"
+                  else
+                    echo "Ryuk TCP port unavailable at $host:$port"
+                  fi
+                done
                 /usr/bin/podman --remote --url unix:///run/podman/podman.sock logs --follow "$container" >> "$diagnostics" 2>&1 &
                 log_pids+=("$!")
               done
@@ -205,6 +213,14 @@ jobs:
                 echo "Ryuk container $container:"
                 /usr/bin/podman --remote --url unix:///run/podman/podman.sock inspect \
                   --format '{{.State.Status}} ports={{json .NetworkSettings.Ports}} networks={{json .NetworkSettings.Networks}}' "$container" || true
+                port=$(/usr/bin/podman --remote --url unix:///run/podman/podman.sock port "$container" 8080/tcp | awk -F: 'NR == 1 {print $NF}' || true)
+                for host in 127.0.0.1 10.88.0.1 "$TESTCONTAINERS_HOST_OVERRIDE"; do
+                  if [[ -n "$port" ]] && timeout 2 bash -c 'exec 3<>/dev/tcp/$1/$2' _ "$host" "$port" 2>/dev/null; then
+                    echo "Ryuk TCP port reachable at $host:$port"
+                  else
+                    echo "Ryuk TCP port unavailable at $host:$port"
+                  fi
+                done
                 /usr/bin/podman --remote --url unix:///run/podman/podman.sock logs --follow "$container" >> "$diagnostics" 2>&1 &
                 log_pids+=("$!")
               done

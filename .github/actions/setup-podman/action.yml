@@ -78,7 +78,7 @@ runs:
           echo "Podman API did not become ready." >&2
           exit 1
         fi
-        host_override=$(ip -4 route get 1.1.1.1 | awk '{ for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit } }')
+        host_override=$(hostname -I | awk '{print $1}')
         if [[ -z "$host_override" ]]; then
           echo "Could not determine the runner's IPv4 address for Testcontainers." >&2
           exit 1
