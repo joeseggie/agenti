@@ -110,7 +110,39 @@ jobs:
         run: dotnet restore tests/EastSeat.Agenti.IntegrationTests/EastSeat.Agenti.IntegrationTests.csproj
 
       - name: Run integration tests
-        run: dotnet test tests/EastSeat.Agenti.IntegrationTests/EastSeat.Agenti.IntegrationTests.csproj --configuration Release --logger trx --results-directory TestResults
+        shell: bash
+        run: |
+          set -uo pipefail
+          diagnostics="$RUNNER_TEMP/podman-ryuk.log"
+          (
+            log_pids=()
+            trap 'for pid in "${log_pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
+            trap 'exit 0' TERM
+            seen=" "
+            while sleep 1; do
+              containers=$(/usr/bin/podman --remote --url unix:///run/podman/podman.sock ps --all --quiet --filter name=testcontainers-ryuk 2>/dev/null || true)
+              for container in $containers; do
+                case "$seen" in *" $container "*) continue ;; esac
+                seen="$seen$container "
+                echo "Ryuk container $container:"
+                /usr/bin/podman --remote --url unix:///run/podman/podman.sock inspect \
+                  --format '{{.State.Status}} ports={{json .NetworkSettings.Ports}} networks={{json .NetworkSettings.Networks}}' "$container" || true
+                /usr/bin/podman --remote --url unix:///run/podman/podman.sock logs --follow "$container" >> "$diagnostics" 2>&1 &
+                log_pids+=("$!")
+              done
+            done
+          ) > "$diagnostics" 2>&1 &
+          watcher=$!
+          set +e
+          dotnet test tests/EastSeat.Agenti.IntegrationTests/EastSeat.Agenti.IntegrationTests.csproj --configuration Release --logger trx --results-directory TestResults
+          test_status=$?
+          set -e
+          kill "$watcher" 2>/dev/null || true
+          wait "$watcher" 2>/dev/null || true
+          if [[ "$test_status" -ne 0 ]]; then
+            cat "$diagnostics"
+          fi
+          exit "$test_status"
 
       - name: Diagnose Podman after integration failure
         if: failure()
@@ -156,7 +188,39 @@ jobs:
         run: pwsh tests/EastSeat.Agenti.E2ETests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
 
       - name: Run E2E tests
-        run: dotnet test tests/EastSeat.Agenti.E2ETests/EastSeat.Agenti.E2ETests.csproj --configuration Release --no-build --filter "Category!=AndroidDevice" --logger trx --results-directory TestResults
+        shell: bash
+        run: |
+          set -uo pipefail
+          diagnostics="$RUNNER_TEMP/podman-ryuk.log"
+          (
+            log_pids=()
+            trap 'for pid in "${log_pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
+            trap 'exit 0' TERM
+            seen=" "
+            while sleep 1; do
+              containers=$(/usr/bin/podman --remote --url unix:///run/podman/podman.sock ps --all --quiet --filter name=testcontainers-ryuk 2>/dev/null || true)
+              for container in $containers; do
+                case "$seen" in *" $container "*) continue ;; esac
+                seen="$seen$container "
+                echo "Ryuk container $container:"
+                /usr/bin/podman --remote --url unix:///run/podman/podman.sock inspect \
+                  --format '{{.State.Status}} ports={{json .NetworkSettings.Ports}} networks={{json .NetworkSettings.Networks}}' "$container" || true
+                /usr/bin/podman --remote --url unix:///run/podman/podman.sock logs --follow "$container" >> "$diagnostics" 2>&1 &
+                log_pids+=("$!")
+              done
+            done
+          ) > "$diagnostics" 2>&1 &
+          watcher=$!
+          set +e
+          dotnet test tests/EastSeat.Agenti.E2ETests/EastSeat.Agenti.E2ETests.csproj --configuration Release --no-build --filter "Category!=AndroidDevice" --logger trx --results-directory TestResults
+          test_status=$?
+          set -e
+          kill "$watcher" 2>/dev/null || true
+          wait "$watcher" 2>/dev/null || true
+          if [[ "$test_status" -ne 0 ]]; then
+            cat "$diagnostics"
+          fi
+          exit "$test_status"
 
       - name: Diagnose Podman after E2E failure
         if: failure()
